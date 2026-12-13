@@ -23,7 +23,8 @@ interface Annotation {
 interface LineageResult {
   source_id: string;
   text: string;
-  enriched_text: string;
+  /** Absent on search passages when it equals `text`. */
+  enriched_text?: string;
   enrichment: string;
   score: number | null;
   /** Left out by the API when a passage names nothing. */
@@ -87,7 +88,8 @@ interface SearchResult {
   published_at: string | null;
   snippet: string;
   enrichment: string;
-  lineage: { results: LineageResult[]; selection: Selection } | null;
+  /** `selection` only with `include_selection: true`; the search tool does not ask for it. */
+  lineage: { results: LineageResult[]; selection?: Selection } | null;
   answers?: { question: string; found: boolean; passages: LineageResult[] }[] | null;
 }
 export interface SearchResponse {
@@ -256,7 +258,7 @@ function mentions(annotations: Annotation[]): string[] {
 
 function passage(r: LineageResult, n: number, indent = ""): string[] {
   const score = r.score !== null ? " [relevance " + r.score.toFixed(2) + "]" : "";
-  const lines = [indent + n + "." + score, indent + r.enriched_text];
+  const lines = [indent + n + "." + score, indent + (r.enriched_text ?? r.text)];
   const m = mentions(r.annotations ?? []);
   if (m.length > 0) lines.push(indent + "  (" + m.join("; ") + ")");
   return lines;

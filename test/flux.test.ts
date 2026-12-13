@@ -121,6 +121,26 @@ test("search render: answer, passages, unread results and degraded mode", () => 
   assert.match(text, /Related searches: uk cpi forecast/);
 });
 
+test("search render: a lean passage prints its text, with no enriched_text, annotations or selection", () => {
+  const text = renderSearch(
+    {
+      query: "q",
+      related_queries: [],
+      results: [
+        {
+          rank: 1, url: "https://a.test", title: "A", published_at: null,
+          snippet: "", enrichment: "none",
+          lineage: { results: [{ source_id: "res_1", text: "Plain passage.", enrichment: "none", score: 0.5 }] },
+        },
+      ],
+      usage: { searches: 1, results_returned: 1, results_enriched: 1, cost_usd: "0.004" },
+    },
+    "full",
+  );
+  assert.match(text, /Plain passage\./);
+  assert.doesNotMatch(text, /undefined/);
+});
+
 test("lineage: queries as a list, the single query as one entry, per-document queries", () => {
   assert.deepEqual(lineageBody({ text: "t", queries: ["a", "b"], published: "2026-03-14" }), {
     body: { queries: ["a", "b"], published: "2026-03-14", text: "t" },
