@@ -199,7 +199,11 @@ function domainList(v: unknown, name: string, max: number): string[] | { error: 
 
 export function searchBody(a: Record<string, unknown>): Built {
   if (!nonEmpty(a.query)) return { error: "query is required and must not be empty." };
-  const body: Record<string, unknown> = { query: a.query };
+  // Annotations are opt-in on the API since 2026-12-13; the mentions line needs them.
+  const body: Record<string, unknown> = {
+    query: a.query,
+    include_annotations: typeof a.include_annotations === "boolean" ? a.include_annotations : true,
+  };
   if (typeof a.max_results === "number") body.max_results = a.max_results;
   if (typeof a.enrich === "number") {
     if (!Number.isInteger(a.enrich) || a.enrich < 0) {

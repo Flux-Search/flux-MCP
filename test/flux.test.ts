@@ -48,7 +48,7 @@ test("search: query required, filters are nested", () => {
   assert.ok("error" in searchBody({ query: "q", enrich: -1 }));
   assert.deepEqual(
     searchBody({ query: "q", max_results: 5, enrich: 0, blocked_domains: ["a.test"] }),
-    { body: { query: "q", max_results: 5, enrich: 0, filters: { blocked_domains: ["a.test"] } } },
+    { body: { query: "q", include_annotations: true, max_results: 5, enrich: 0, filters: { blocked_domains: ["a.test"] } } },
   );
 });
 
@@ -121,6 +121,31 @@ test("search render: answer, passages, unread results and degraded mode", () => 
   assert.match(text, /Related searches: uk cpi forecast/);
 });
 
+test("search: annotations are asked for by default, so mentions render", () => {
+  assert.deepEqual(searchBody({ query: "q" }), { body: { query: "q", include_annotations: true } });
+  assert.deepEqual(searchBody({ query: "q", include_annotations: false }), {
+    body: { query: "q", include_annotations: false },
+  });
+  const text = renderSearch(
+    {
+      query: "q",
+      answer: null,
+      filters: null,
+      related_queries: [],
+      results: [
+        {
+          rank: 1, url: "https://a.test", title: "A", published_at: null,
+          snippet: "", enrichment: "inline",
+          lineage: { results: [passageResult] },
+        },
+      ],
+      usage: { searches: 1, results_returned: 1, results_enriched: 1, cost_usd: "0.004" },
+    },
+    null,
+  );
+  assert.match(text, /\(person: She -> Jane Doe; time: Apr -> 2025-04\)/);
+});
+
 test("search render: a lean passage prints its text, with no enriched_text, annotations or selection", () => {
   const text = renderSearch(
     {
@@ -190,7 +215,7 @@ test("lineage render: a passage with no annotations key renders", () => {
 
 test("search: questions pass through, bounded", () => {
   assert.deepEqual(searchBody({ query: "acme", questions: ["Who is the CEO?"] }), {
-    body: { query: "acme", questions: ["Who is the CEO?"] },
+    body: { query: "acme", include_annotations: true, questions: ["Who is the CEO?"] },
   });
   assert.ok("error" in searchBody({ query: "acme", questions: [] }));
   assert.ok("error" in searchBody({ query: "acme", questions: [" "] }));

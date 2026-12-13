@@ -17066,7 +17066,10 @@ function domainList(v, name, max) {
 }
 function searchBody(a) {
   if (!nonEmpty(a.query)) return { error: "query is required and must not be empty." };
-  const body = { query: a.query };
+  const body = {
+    query: a.query,
+    include_annotations: typeof a.include_annotations === "boolean" ? a.include_annotations : true
+  };
   if (typeof a.max_results === "number") body.max_results = a.max_results;
   if (typeof a.enrich === "number") {
     if (!Number.isInteger(a.enrich) || a.enrich < 0) {
@@ -17249,7 +17252,7 @@ function apiErrorText(status, body, retryAfter) {
 }
 
 // src/index.ts
-var VERSION = "0.5.0";
+var VERSION = "0.5.2";
 var API_URL = (process.env.FLUX_API_BASE_URL ?? "https://fluxsearch.io").replace(/\/+$/, "");
 var API_KEY = process.env.FLUX_API_KEY ?? "";
 var TIMEOUT_MS = Number(process.env.FLUX_TIMEOUT_MS ?? "120000");
@@ -17382,6 +17385,10 @@ var TOOLS = [
           items: { type: "string" },
           maxItems: 9,
           description: 'Questions to ask every page read, such as "Who is the chief executive?" (up to 9). Each page answers from its own text, or says the answer is not there. They change how pages are read, not which are found. Billed per question per page read.'
+        },
+        include_annotations: {
+          type: "boolean",
+          description: "List the people, places, organisations and dates each passage mentions (default true). false returns shorter output."
         }
       },
       required: ["query"]
