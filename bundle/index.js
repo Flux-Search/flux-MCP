@@ -3255,10 +3255,10 @@ var require_utils = __commonJS({
         isIPV6: true
       };
     }
-    function findToken(str, token) {
+    function findToken(str, token2) {
       let ind = 0;
       for (let i = 0; i < str.length; i++) {
-        if (str[i] === token) ind++;
+        if (str[i] === token2) ind++;
       }
       return ind;
     }
@@ -9319,9 +9319,9 @@ var $ZodE164 = /* @__PURE__ */ $constructor("$ZodE164", (inst, def) => {
   def.pattern ?? (def.pattern = e164);
   $ZodStringFormat.init(inst, def);
 });
-function isValidJWT(token, algorithm = null) {
+function isValidJWT(token2, algorithm = null) {
   try {
-    const tokensParts = token.split(".");
+    const tokensParts = token2.split(".");
     if (tokensParts.length !== 3)
       return false;
     const [header] = tokensParts;
@@ -12464,13 +12464,13 @@ var recordProcessor = (schema, ctx, _json, params) => {
         ...params,
         path: [...params.path, "propertyNames"]
       });
-      let pending = pendingRecords.get(ctx);
-      if (!pending) {
-        pending = [];
-        pendingRecords.set(ctx, pending);
+      let pending2 = pendingRecords.get(ctx);
+      if (!pending2) {
+        pending2 = [];
+        pendingRecords.set(ctx, pending2);
         ctx.deferred.push(() => rewriteKeyNames(ctx));
       }
-      pending.push(schema);
+      pending2.push(schema);
     }
     json.additionalProperties = processSchema(def.valueType, ctx, {
       ...params,
@@ -17229,7 +17229,7 @@ function renderAccount(r) {
   return "Balance $" + Number(b.usd).toFixed(2) + ", enough for about " + b.input_tokens.toLocaleString("en-US") + " tokens of Lineage input.";
 }
 var HINTS = {
-  unauthorized: "Check FLUX_API_KEY. Keys start with user_sk_ or org_sk_ and are created at https://app.fluxsearch.io/keys. The key may have been revoked.",
+  unauthorized: "Check FLUX_API_KEY, or sign in again with the sign_in tool. Keys start with user_sk_ or org_sk_ and are created at https://app.fluxsearch.io/keys. It may have been revoked.",
   insufficient_credits: "The Flux account balance is too low for this request. Do not retry: tell the user to add credit at https://app.fluxsearch.io, then try again.",
   bad_request: "Fix the request; sending it unchanged fails the same way.",
   fetch_failed: "The site refused automated access or the page had no readable text. Try another source.",
@@ -17251,16 +17251,148 @@ function apiErrorText(status, body, retryAfter) {
   return "Flux API error " + code + " (HTTP " + status + "): " + message + (hint ? "\n" + hint : "") + (unbilled ? "\nNothing was charged for this request." : "");
 }
 
+// src/auth.ts
+import { spawn } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { homedir } from "node:os";
+import { join } from "node:path";
+var CLIENT_ID = "flux-mcp";
+var LOGIN_TIMEOUT_MS = 5 * 6e4;
+var NOT_SIGNED_IN = "Not signed in to Flux. Use the sign_in tool, run `flux-mcp login`, or set FLUX_API_KEY.";
+var dir = () => process.env.FLUX_CONFIG_DIR ?? join(homedir(), ".config", "flux");
+var credentialsPath = () => join(dir(), "credentials.json");
+async function read(apiUrl) {
+  try {
+    const stored = JSON.parse(await readFile(credentialsPath(), "utf8"));
+    return stored.api_url === apiUrl ? stored : null;
+  } catch {
+    return null;
+  }
+}
+async function save(stored) {
+  await mkdir(dir(), { recursive: true, mode: 448 });
+  const temp = credentialsPath() + "." + process.pid;
+  await writeFile(temp, JSON.stringify(stored), { mode: 384 });
+  await rename(temp, credentialsPath());
+}
+var logout = () => rm(credentialsPath(), { force: true });
+async function token(apiUrl, params) {
+  const res = await fetch(apiUrl + "/api/oauth/token", {
+    method: "POST",
+    body: new URLSearchParams({ client_id: CLIENT_ID, ...params }),
+    signal: AbortSignal.timeout(3e4)
+  });
+  const json = await res.json().catch(() => ({}));
+  if (json.error === "invalid_grant") return null;
+  if (!res.ok || !json.access_token || !json.refresh_token) {
+    throw new Error("Flux sign-in failed (HTTP " + res.status + "). Try again shortly.");
+  }
+  return {
+    api_url: apiUrl,
+    access_token: json.access_token,
+    refresh_token: json.refresh_token,
+    expires_at: Date.now() + Number(json.expires_in) * 1e3
+  };
+}
+var refreshing = null;
+async function refresh(apiUrl, stale) {
+  const next = await token(apiUrl, {
+    grant_type: "refresh_token",
+    refresh_token: stale.refresh_token
+  });
+  if (next) {
+    await save(next);
+    return next.access_token;
+  }
+  await new Promise((r) => setTimeout(r, 1e3));
+  const current = await read(apiUrl);
+  if (current && current.refresh_token !== stale.refresh_token) return current.access_token;
+  await logout();
+  throw new Error(NOT_SIGNED_IN);
+}
+async function accessToken(apiUrl) {
+  const stored = await read(apiUrl);
+  if (!stored) throw new Error(NOT_SIGNED_IN);
+  if (stored.expires_at - Date.now() > 6e4) return stored.access_token;
+  refreshing ??= refresh(apiUrl, stored).finally(() => refreshing = null);
+  return refreshing;
+}
+function openBrowser(url) {
+  const [command, args] = process.platform === "win32" ? ["rundll32", ["url.dll,FileProtocolHandler", url]] : [process.platform === "darwin" ? "open" : "xdg-open", [url]];
+  spawn(command, args, { stdio: "ignore", detached: true }).on("error", () => {
+  }).unref();
+}
+var page = (text) => "<!doctype html><meta charset=utf-8><title>Flux</title><body style='font:16px system-ui;margin:4rem auto;max-width:24rem'><p>" + text + "</p>";
+async function startLogin(apiUrl, open2 = openBrowser, timeoutMs = LOGIN_TIMEOUT_MS) {
+  const verifier = randomBytes(32).toString("base64url");
+  const state = randomBytes(16).toString("base64url");
+  let redirectUri = "";
+  let settle2 = () => {
+  };
+  const server = createServer(async (req, res) => {
+    const url2 = new URL(req.url ?? "/", "http://127.0.0.1");
+    if (url2.pathname !== "/callback" || url2.searchParams.get("state") !== state) {
+      res.writeHead(404).end();
+      return;
+    }
+    let failure2;
+    try {
+      const code = url2.searchParams.get("code");
+      if (!code) throw new Error("Sign-in was cancelled.");
+      const tokens = await token(apiUrl, {
+        grant_type: "authorization_code",
+        code,
+        code_verifier: verifier,
+        redirect_uri: redirectUri
+      });
+      if (!tokens) throw new Error("The sign-in code expired. Start again.");
+      await save(tokens);
+    } catch (e) {
+      failure2 = e instanceof Error ? e : new Error(String(e));
+    }
+    res.writeHead(failure2 ? 400 : 200, { "Content-Type": "text/html", Connection: "close" }).end(page(failure2 ? failure2.message : "Signed in to Flux. You can close this tab."));
+    settle2(failure2);
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  redirectUri = "http://127.0.0.1:" + server.address().port + "/callback";
+  const done = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => settle2(new Error("Sign-in timed out.")), timeoutMs);
+    settle2 = (error2) => {
+      clearTimeout(timer);
+      server.close();
+      if (error2) reject(error2);
+      else resolve();
+    };
+  });
+  const url = apiUrl + "/oauth/authorize?" + new URLSearchParams({
+    response_type: "code",
+    client_id: CLIENT_ID,
+    redirect_uri: redirectUri,
+    state,
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    code_challenge_method: "S256"
+  });
+  open2(url);
+  return { url, done };
+}
+
 // src/index.ts
-var VERSION = "0.5.2";
+var VERSION = "0.6.0";
 var API_URL = (process.env.FLUX_API_BASE_URL ?? "https://fluxsearch.io").replace(/\/+$/, "");
-var API_KEY = process.env.FLUX_API_KEY ?? "";
+var KEY = process.env.FLUX_API_KEY ?? "";
+var API_KEY = KEY.startsWith("${") ? "" : KEY;
 var TIMEOUT_MS = Number(process.env.FLUX_TIMEOUT_MS ?? "120000");
 var reply = (text, isError = false) => ({
   content: [{ type: "text", text }],
   ...isError ? { isError } : {}
 });
 async function call(path, body, render) {
+  const bearer = API_KEY || await accessToken(API_URL);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   let res;
@@ -17268,7 +17400,7 @@ async function call(path, body, render) {
     res = await fetch(API_URL + "/api/v1" + path, {
       method: body ? "POST" : "GET",
       headers: {
-        Authorization: "Bearer " + API_KEY,
+        Authorization: "Bearer " + bearer,
         "User-Agent": "flux-mcp/" + VERSION,
         ...body ? { "Content-Type": "application/json" } : {}
       },
@@ -17410,14 +17542,39 @@ var TOOLS = [
     description: "Show the Flux account balance, and roughly how many tokens of Lineage input it covers. Free. Check it before a large job.",
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: true, openWorldHint: false }
+  },
+  {
+    name: "sign_in",
+    description: "Sign in to Flux in the browser. Only needed when another tool says the user is not signed in. Opens a page for the user to approve, then returns at once: call the other tool again after they have approved.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: { readOnlyHint: false, openWorldHint: true }
   }
 ];
+var pending = null;
+async function signIn() {
+  if (API_KEY) return reply("FLUX_API_KEY is set and is used instead of signing in.");
+  if (!pending) {
+    const { url, done } = await startLogin(API_URL);
+    pending = url;
+    done.catch((e) => process.stderr.write("flux-mcp: " + String(e) + "\n")).finally(() => pending = null);
+  }
+  return reply("Approve the sign-in in the browser, then try again. If no page opened:\n" + pending);
+}
 async function main() {
-  if (!API_KEY) {
+  const command = process.argv[2];
+  if (command === "login") {
+    const { url, done } = await startLogin(API_URL);
+    process.stderr.write("Approve the sign-in in your browser:\n" + url + "\n");
+    await done;
+    process.stderr.write("Signed in. Tokens saved to " + credentialsPath() + "\n");
+    return;
+  }
+  if (command === "logout") {
+    await logout();
     process.stderr.write(
-      "\nflux-mcp: FLUX_API_KEY is not set.\n\nCreate a key at https://app.fluxsearch.io/keys. If you installed with\nclaude mcp add, re-run that command including:\n  --env FLUX_API_KEY=user_sk_...\n\n"
+      "Signed out on this machine. To revoke the sign-in, go to https://app.fluxsearch.io/keys\n"
     );
-    process.exit(1);
+    return;
   }
   const server = new Server({ name: "flux", version: VERSION }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [...TOOLS] }));
@@ -17440,6 +17597,8 @@ async function main() {
         );
       case "account":
         return run({ body: null }, "/account", renderAccount);
+      case "sign_in":
+        return signIn();
       default:
         return reply("Unknown tool: " + req.params.name, true);
     }
@@ -17448,6 +17607,6 @@ async function main() {
   process.stderr.write("flux-mcp ready (api: " + API_URL + ")\n");
 }
 main().catch((e) => {
-  process.stderr.write("flux-mcp failed to start: " + String(e) + "\n");
+  process.stderr.write("flux-mcp failed: " + String(e) + "\n");
   process.exit(1);
 });

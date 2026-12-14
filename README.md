@@ -11,12 +11,26 @@ The Claude Code plugin also installs a skill that teaches Claude when to use eac
 
 ## What you need
 
-- A Flux API key. It starts with `user_sk_` (personal) or `org_sk_` (workspace). Create one at [app.fluxsearch.io/keys](https://app.fluxsearch.io/keys).
+- A Flux account. Sign in through the browser (below), or use an API key: it starts with `user_sk_` (personal) or `org_sk_` (workspace) and is created at [app.fluxsearch.io/keys](https://app.fluxsearch.io/keys).
 - Node.js 18 or newer, for every client except Claude Desktop. Check with `node --version`, and install it from [nodejs.org](https://nodejs.org) if that fails.
 
 Nothing is cloned or built. Each install below takes a few commands, and starting a new session loads it.
 
+## Signing in
+
+With no API key set, ask your assistant to sign in to Flux (the `sign_in` tool), or run:
+
+```bash
+npx -y github:Flux-Search/flux-MCP login
+```
+
+Your browser opens, you choose the workspace to bill, and the browser hands the result back to this computer. Access tokens last an hour and renew by themselves; a sign-in unused for 90 days ends. They are stored in `~/.config/flux/credentials.json`, readable only by your account on macOS and Linux (on Windows the file takes your profile folder's permissions). Sign-ins are listed on [app.fluxsearch.io/keys](https://app.fluxsearch.io/keys), where you can revoke them. `npx -y github:Flux-Search/flux-MCP logout` removes the file.
+
+The browser has to be on the same computer as the server, so use an API key over SSH, in containers and in Codex Cloud. A set `FLUX_API_KEY` is always used instead of a sign-in.
+
 ## Install
+
+The commands below pass an API key. To sign in through the browser, leave the key out.
 
 ### Claude Code
 
@@ -178,7 +192,7 @@ Lineage is billed by the tokens it reads, once per question: five questions over
 | What you see | What to do |
 |---|---|
 | The tools do not appear | Start a new session, then check `claude mcp list` or `codex mcp get flux`. |
-| `FLUX_API_KEY is not set`, or `flux` shows as failed in `/mcp` | The server started without a key. For the Claude Code plugin, run `claude plugin install flux@flux-search --config "flux_api_key=..."` and start a new session. Otherwise register it again with `--env FLUX_API_KEY=...`, or add the Cloud secret. |
+| `Not signed in to Flux` | Sign in (see [Signing in](#signing-in)), or register the server with `--env FLUX_API_KEY=...` or the Cloud secret. |
 | `Auth unsupported` in Codex | Expected. See the Codex section. |
 | `unauthorized` | The key is wrong or has been revoked. It starts with `user_sk_` or `org_sk_`. |
 | `insufficient_credits` | The balance is too low. Add credit and try again. |
@@ -190,7 +204,7 @@ Lineage is billed by the tokens it reads, once per question: five questions over
 
 | Variable | Default | |
 |---|---|---|
-| `FLUX_API_KEY` | none | Required. |
+| `FLUX_API_KEY` | none | Optional. Used instead of a browser sign-in. |
 | `FLUX_API_BASE_URL` | `https://fluxsearch.io` | Only set this to use a different deployment. |
 | `FLUX_TIMEOUT_MS` | `120000` | How long to wait for an answer, in milliseconds. |
 
@@ -200,7 +214,7 @@ The tools call the Flux REST API. To call it directly, see the [API reference](h
 
 ## Maintainers
 
-`bundle/index.js` is committed so that installing needs no toolchain, and CI fails if it does not match the source. The source is `src/index.ts` (the server) and `src/flux.ts` (request building, formatting and error text). After changing them, rebuild and commit the bundle:
+`bundle/index.js` is committed so that installing needs no toolchain, and CI fails if it does not match the source. The source is `src/index.ts` (the server), `src/auth.ts` (browser sign-in) and `src/flux.ts` (request building, formatting and error text). After changing them, rebuild and commit the bundle:
 
 ```bash
 npm install

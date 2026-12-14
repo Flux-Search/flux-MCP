@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-/** MCP server for the Flux API: Lineage, Search, Fetch and Account. Refuses to start without FLUX_API_KEY. */
+/** MCP server for the Flux API: Lineage, Search, Fetch and Account. Signs in with FLUX_API_KEY or through the
+ *  browser (`flux-mcp login`, or the sign_in tool). */
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -20,10 +21,13 @@ import {
   searchBody,
   type Built,
 } from "./flux.js";
+import { accessToken, credentialsPath, logout, startLogin } from "./auth.js";
 
-const VERSION = "0.5.2"; // keep in step with package.json
+const VERSION = "0.6.0"; // keep in step with package.json
 const API_URL = (process.env.FLUX_API_BASE_URL ?? "https://fluxsearch.io").replace(/\/+$/, "");
-const API_KEY = process.env.FLUX_API_KEY ?? "";
+// Some clients pass an unset option through as its "${...}" placeholder.
+const KEY = process.env.FLUX_API_KEY ?? "";
+const API_KEY = KEY.startsWith("${") ? "" : KEY;
 const TIMEOUT_MS = Number(process.env.FLUX_TIMEOUT_MS ?? "120000");
 
 type Text = { content: { type: "text"; text: string }[]; isError?: boolean };
@@ -39,6 +43,7 @@ async function call(
   body: Record<string, unknown> | null,
   render: (json: any, headers: Headers) => string,
 ) {
+  const bearer = API_KEY || (await accessToken(API_URL));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   let res: Response;
@@ -46,7 +51,7 @@ async function call(
     res = await fetch(API_URL + "/api/v1" + path, {
       method: body ? "POST" : "GET",
       headers: {
-        Authorization: "Bearer " + API_KEY,
+        Authorization: "Bearer " + bearer,
         "User-Agent": "flux-mcp/" + VERSION,
         ...(body ? { "Content-Type": "application/json" } : {}),
       },
@@ -228,17 +233,47 @@ const TOOLS = [
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
+  {
+    name: "sign_in",
+    description:
+      "Sign in to Flux in the browser. Only needed when another tool says the user is not signed " +
+      "in. Opens a page for the user to approve, then returns at once: call the other tool again " +
+      "after they have approved.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: { readOnlyHint: false, openWorldHint: true },
+  },
 ] as const;
 
+let pending: string | null = null;
+
+/** Tool calls time out long before a person finishes in the browser, so this does not wait. */
+async function signIn(): Promise<Text> {
+  if (API_KEY) return reply("FLUX_API_KEY is set and is used instead of signing in.");
+  if (!pending) {
+    const { url, done } = await startLogin(API_URL);
+    pending = url;
+    done
+      .catch((e) => process.stderr.write("flux-mcp: " + String(e) + "\n"))
+      .finally(() => (pending = null));
+  }
+  return reply("Approve the sign-in in the browser, then try again. If no page opened:\n" + pending);
+}
+
 async function main(): Promise<void> {
-  if (!API_KEY) {
+  const command = process.argv[2];
+  if (command === "login") {
+    const { url, done } = await startLogin(API_URL);
+    process.stderr.write("Approve the sign-in in your browser:\n" + url + "\n");
+    await done;
+    process.stderr.write("Signed in. Tokens saved to " + credentialsPath() + "\n");
+    return;
+  }
+  if (command === "logout") {
+    await logout();
     process.stderr.write(
-      "\nflux-mcp: FLUX_API_KEY is not set.\n\n" +
-        "Create a key at https://app.fluxsearch.io/keys. If you installed with\n" +
-        "claude mcp add, re-run that command including:\n" +
-        "  --env FLUX_API_KEY=user_sk_...\n\n",
+      "Signed out on this machine. To revoke the sign-in, go to https://app.fluxsearch.io/keys\n",
     );
-    process.exit(1);
+    return;
   }
 
   const server = new Server({ name: "flux", version: VERSION }, { capabilities: { tools: {} } });
@@ -264,6 +299,8 @@ async function main(): Promise<void> {
         );
       case "account":
         return run({ body: null }, "/account", renderAccount);
+      case "sign_in":
+        return signIn();
       default:
         return reply("Unknown tool: " + req.params.name, true);
     }
@@ -274,6 +311,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((e) => {
-  process.stderr.write("flux-mcp failed to start: " + String(e) + "\n");
+  process.stderr.write("flux-mcp failed: " + String(e) + "\n");
   process.exit(1);
 });

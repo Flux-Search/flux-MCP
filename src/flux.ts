@@ -413,8 +413,8 @@ export function renderAccount(r: AccountResponse): string {
 
 const HINTS: Record<string, string> = {
   unauthorized:
-    "Check FLUX_API_KEY. Keys start with user_sk_ or org_sk_ and are created at " +
-    "https://app.fluxsearch.io/keys. The key may have been revoked.",
+    "Check FLUX_API_KEY, or sign in again with the sign_in tool. Keys start with user_sk_ or " +
+    "org_sk_ and are created at https://app.fluxsearch.io/keys. It may have been revoked.",
   insufficient_credits:
     "The Flux account balance is too low for this request. Do not retry: tell the user to " +
     "add credit at https://app.fluxsearch.io, then try again.",

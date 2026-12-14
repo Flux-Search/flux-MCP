@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "flux",
   "display_name": "Flux",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "license": "MIT",
   "description": "Search the web and read documents with Flux: the passages that answer a question, with people, places, organisations and dates written in.",
   "author": {
@@ -36,9 +36,9 @@
     "flux_api_key": {
       "type": "string",
       "title": "Flux API key",
-      "description": "Starts with user_sk_ or org_sk_. Create one at https://app.fluxsearch.io/keys",
+      "description": "Optional. Leave empty to sign in through the browser. Keys start with user_sk_ or org_sk_ and are created at https://app.fluxsearch.io/keys",
       "sensitive": true,
-      "required": true
+      "required": false
     }
   },
   "tools": [
@@ -57,6 +57,10 @@
     {
       "name": "account",
       "description": "Show the account balance and roughly how many tokens of Lineage input it covers."
+    },
+    {
+      "name": "sign_in",
+      "description": "Sign in to Flux in the browser."
     }
   ],
   "compatibility": {
