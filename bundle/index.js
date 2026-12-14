@@ -17260,7 +17260,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 var CLIENT_ID = "flux-mcp";
 var LOGIN_TIMEOUT_MS = 5 * 6e4;
-var NOT_SIGNED_IN = "Not signed in to Flux. Use the sign_in tool, run `flux-mcp login`, or set FLUX_API_KEY.";
+var NOT_SIGNED_IN = "Not signed in to Flux. Use the sign_in tool, or set FLUX_API_KEY.";
 var dir = () => process.env.FLUX_CONFIG_DIR ?? join(homedir(), ".config", "flux");
 var credentialsPath = () => join(dir(), "credentials.json");
 async function read(apiUrl) {
@@ -17275,7 +17275,14 @@ async function save(stored) {
   await mkdir(dir(), { recursive: true, mode: 448 });
   const temp = credentialsPath() + "." + process.pid;
   await writeFile(temp, JSON.stringify(stored), { mode: 384 });
-  await rename(temp, credentialsPath());
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rename(temp, credentialsPath());
+    } catch (e) {
+      if (attempt === 5) throw e;
+      await new Promise((r) => setTimeout(r, 100 * attempt));
+    }
+  }
 }
 var logout = () => rm(credentialsPath(), { force: true });
 async function token(apiUrl, params) {
@@ -17303,13 +17310,12 @@ async function refresh(apiUrl, stale) {
     refresh_token: stale.refresh_token
   });
   if (next) {
-    await save(next);
+    await save(next).catch((e) => process.stderr.write("flux-mcp: could not save: " + e + "\n"));
     return next.access_token;
   }
   await new Promise((r) => setTimeout(r, 1e3));
   const current = await read(apiUrl);
   if (current && current.refresh_token !== stale.refresh_token) return current.access_token;
-  await logout();
   throw new Error(NOT_SIGNED_IN);
 }
 async function accessToken(apiUrl) {

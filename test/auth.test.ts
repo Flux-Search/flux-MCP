@@ -83,9 +83,8 @@ test("a lapsed token is refreshed once and the new pair saved", async () => {
   assert.match(await readFile(credentialsPath(), "utf8"), /flux_rt_b/);
 });
 
-test("a revoked sign-in is forgotten", async () => {
+test("a revoked sign-in asks the user to sign in again", async () => {
   await expired();
   answer = { error: "invalid_grant" };
   await assert.rejects(accessToken(api), { message: NOT_SIGNED_IN });
-  await assert.rejects(readFile(credentialsPath()), { code: "ENOENT" });
 });

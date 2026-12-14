@@ -13,7 +13,7 @@ import { join } from "node:path";
 const CLIENT_ID = "flux-mcp";
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
 export const NOT_SIGNED_IN =
-  "Not signed in to Flux. Use the sign_in tool, run `flux-mcp login`, or set FLUX_API_KEY.";
+  "Not signed in to Flux. Use the sign_in tool, or set FLUX_API_KEY.";
 
 interface Stored {
   /** Which deployment issued these. Tokens are never sent to another one. */
@@ -41,7 +41,15 @@ async function save(stored: Stored): Promise<void> {
   // Written aside and renamed, so another process never reads half a file.
   const temp = credentialsPath() + "." + process.pid;
   await writeFile(temp, JSON.stringify(stored), { mode: 0o600 });
-  await rename(temp, credentialsPath());
+  // Windows refuses to replace a file that a scanner or another client has open for a moment.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rename(temp, credentialsPath());
+    } catch (e) {
+      if (attempt === 5) throw e;
+      await new Promise((r) => setTimeout(r, 100 * attempt));
+    }
+  }
 }
 
 export const logout = () => rm(credentialsPath(), { force: true });
@@ -74,14 +82,15 @@ async function refresh(apiUrl: string, stale: Stored): Promise<string> {
     refresh_token: stale.refresh_token,
   });
   if (next) {
-    await save(next);
+    // The old refresh token is already spent, so a failed save must not also fail this call.
+    await save(next).catch((e) => process.stderr.write("flux-mcp: could not save: " + e + "\n"));
     return next.access_token;
   }
   // Another client sharing this file may have just used that refresh token: take what it saved.
   await new Promise((r) => setTimeout(r, 1000));
   const current = await read(apiUrl);
   if (current && current.refresh_token !== stale.refresh_token) return current.access_token;
-  await logout();
+  // The file is left alone: deleting it could destroy tokens another client is saving right now.
   throw new Error(NOT_SIGNED_IN);
 }
 

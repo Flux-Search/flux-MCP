@@ -53,7 +53,7 @@ claude mcp list
 
 `plugin:flux:flux` should say `✔ Connected`.
 
-If you install without `--config`, the plugin is installed but has no key, and the server shows as failed. Run the `install` line again with `--config`; it sets the key on an existing install. Inside a terminal Claude Code session, `/plugin install flux@flux-search` asks for the key instead, and `/plugin configure flux@flux-search` changes it later.
+If you install without `--config`, the tools work once you sign in through the browser. To set a key later, run the `install` line again with `--config`. Inside a terminal Claude Code session, `/plugin install flux@flux-search` asks for the key instead, and `/plugin configure flux@flux-search` changes it later.
 
 For the tools without the skill:
 

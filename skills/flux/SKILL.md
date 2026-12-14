@@ -7,7 +7,6 @@ description: Search the web, fetch pages and read documents or links with Flux. 
 
 Four tools from the `flux` MCP server, plus `sign_in`. If a tool answers that the user is not signed in, call `sign_in`, ask them to approve in the browser, then call the tool again.
 
-
 - `search` finds pages on the web and returns ranked results. Pages Flux reads come back with the passages that answer the query.
 - `lineage` reads a document or link you already have and returns only the passages that answer your questions. People, places, organisations and dates are written in where a passage needs them.
 - `fetch` returns one web page whole, as clean markdown.
@@ -28,7 +27,7 @@ Tell the user, and give them this:
 > unset FLUX_KEY
 > ```
 >
-> If the plugin is already installed but shows as failed, the key is missing, and the same commands set it. Then start a new session: MCP servers load when a session begins, so they will not appear in this one. `claude mcp list` should show `plugin:flux:flux` as connected.
+> If the plugin is already installed but shows as failed, run the same commands again. Then start a new session: MCP servers load when a session begins, so they will not appear in this one. `claude mcp list` should show `plugin:flux:flux` as connected.
 
 They can instead leave the key out and sign in through the browser with `sign_in`. They create a key at https://app.fluxsearch.io/keys. It starts with `user_sk_` or `org_sk_`. Never ask them to paste the key into the conversation.
 
