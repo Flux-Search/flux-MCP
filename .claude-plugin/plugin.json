@@ -1,6 +1,6 @@
 {
   "name": "flux",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Search the web and read documents with Flux: the passages that answer a question, with people, places, organisations and dates written in.",
   "license": "MIT",
   "author": {
@@ -30,7 +30,7 @@
     "flux_api_key": {
       "type": "string",
       "title": "Flux API key",
-      "description": "Starts with user_sk_ or org_sk_. Create one at https://app.fluxsearch.io/keys",
+      "description": "Optional. Leave empty to sign in through the browser. Keys start with user_sk_ or org_sk_ and are created at https://app.fluxsearch.io/keys",
       "sensitive": true
     }
   }

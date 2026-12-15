@@ -1,6 +1,6 @@
 {
   "name": "flux-mcp",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "MCP server for the Flux API: Lineage (the passages that answer a question, with context written in) and Search",
   "license": "MIT",
   "repository": {
@@ -22,7 +22,7 @@
   "scripts": {
     "build": "tsc",
     "bundle": "esbuild src/index.ts --bundle --platform=node --target=node18 --format=esm --outfile=bundle/index.js",
-    "test": "esbuild test/flux.test.ts --bundle --platform=node --format=esm --outfile=.test/flux.test.mjs && node --test .test/flux.test.mjs",
+    "test": "esbuild test/flux.test.ts test/auth.test.ts --bundle --platform=node --format=esm --outdir=.test --out-extension:.js=.mjs && node --test .test/flux.test.mjs .test/auth.test.mjs",
     "start": "node bundle/index.js",
     "pack": "npx -y @anthropic-ai/mcpb pack . flux.mcpb"
   },

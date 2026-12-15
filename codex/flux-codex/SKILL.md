@@ -22,7 +22,7 @@ codex mcp add flux --env FLUX_API_KEY=user_sk_YOUR_KEY -- npx -y github:Flux-Sea
 
 The key begins with `user_sk_` or `org_sk_` and is created at https://app.fluxsearch.io/keys. Do not ask the user to paste the key into the conversation.
 
-If the server starts with `FLUX_API_KEY is not set`, register the key again. In PowerShell, this keeps it out of the shell history:
+If a tool answers that the user is not signed in, call `sign_in` and have them approve in the browser. To use a key instead, register it again. In PowerShell, this keeps it out of the shell history:
 
 ```powershell
 $key = Read-Host "Flux API key"
@@ -44,7 +44,7 @@ tool_timeout_sec = 150
 startup_timeout_sec = 30
 ```
 
-`env_vars` forwards an existing variable; it does not create one. `Enabled` with `Auth unsupported` is expected, because the server takes an API key from the environment and does not implement OAuth.
+`env_vars` forwards an existing variable; it does not create one. `Enabled` with `Auth unsupported` is expected: the server signs in by itself (`sign_in`) or takes an API key, not through Codex. A cloud machine has no browser, so use the key there.
 
 ## Pick the tool and the input
 
