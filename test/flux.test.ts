@@ -46,6 +46,9 @@ test("lineage: needs exactly one of text, url or documents", () => {
 test("search: query required, filters are nested", () => {
   assert.ok("error" in searchBody({ query: "  " }));
   assert.ok("error" in searchBody({ query: "q", enrich: -1 }));
+  assert.deepEqual(searchBody({ query: "q", passage_chars: 800 }), {
+    body: { query: "q", include_annotations: true, passage_chars: 800 },
+  });
   assert.deepEqual(
     searchBody({ query: "q", max_results: 5, enrich: 0, blocked_domains: ["a.test"] }),
     { body: { query: "q", include_annotations: true, max_results: 5, enrich: 0, filters: { blocked_domains: ["a.test"] } } },

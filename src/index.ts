@@ -23,7 +23,7 @@ import {
 } from "./flux.js";
 import { accessToken, credentialsPath, logout, startLogin } from "./auth.js";
 
-const VERSION = "0.6.0"; // keep in step with package.json
+const VERSION = "0.7.0"; // keep in step with package.json
 const API_URL = (process.env.FLUX_API_BASE_URL ?? "https://fluxsearch.io").replace(/\/+$/, "");
 // Some clients pass an unset option through as its "${...}" placeholder.
 const KEY = process.env.FLUX_API_KEY ?? "";
@@ -179,6 +179,16 @@ const TOOLS = [
           description:
             "How many results to read for passages, up to max_results (default: all). 0 returns " +
             "results without reading any pages, which is fastest.",
+        },
+        passage_chars: {
+          type: "integer",
+          minimum: 0,
+          maximum: 10000,
+          description:
+            "Ask for more passage text from each read page. The three best passages always come " +
+            "back; with this, the sentences leading into them and the next best are added while the " +
+            "page's passages stay within this many characters. Try 800 when the passages are too " +
+            "thin to quote. Longer output.",
         },
         allowed_domains: {
           type: "array",

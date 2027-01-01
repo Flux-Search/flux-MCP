@@ -211,6 +211,8 @@ export function searchBody(a: Record<string, unknown>): Built {
     }
     body.enrich = a.enrich;
   }
+  // The API clamps the range.
+  if (typeof a.passage_chars === "number") body.passage_chars = a.passage_chars;
 
   const allowed = domainList(a.allowed_domains, "allowed_domains", MAX_ALLOWED_DOMAINS);
   const blocked = domainList(a.blocked_domains, "blocked_domains", MAX_BLOCKED_DOMAINS);
