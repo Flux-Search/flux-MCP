@@ -17077,6 +17077,7 @@ function searchBody(a) {
     }
     body.enrich = a.enrich;
   }
+  if (typeof a.passage_chars === "number") body.passage_chars = a.passage_chars;
   const allowed = domainList(a.allowed_domains, "allowed_domains", MAX_ALLOWED_DOMAINS);
   const blocked = domainList(a.blocked_domains, "blocked_domains", MAX_BLOCKED_DOMAINS);
   for (const l of [allowed, blocked]) if (l && !Array.isArray(l)) return l;
@@ -17388,7 +17389,7 @@ async function startLogin(apiUrl, open2 = openBrowser, timeoutMs = LOGIN_TIMEOUT
 }
 
 // src/index.ts
-var VERSION = "0.6.0";
+var VERSION = "0.7.0";
 var API_URL = (process.env.FLUX_API_BASE_URL ?? "https://fluxsearch.io").replace(/\/+$/, "");
 var KEY = process.env.FLUX_API_KEY ?? "";
 var API_KEY = KEY.startsWith("${") ? "" : KEY;
@@ -17505,6 +17506,12 @@ var TOOLS = [
           type: "integer",
           minimum: 0,
           description: "How many results to read for passages, up to max_results (default: all). 0 returns results without reading any pages, which is fastest."
+        },
+        passage_chars: {
+          type: "integer",
+          minimum: 0,
+          maximum: 1e4,
+          description: "Ask for more passage text from each read page, up to this many characters. By default a page returns its three best passages; with this it also returns the sentences around them and the next best. Try 800 when the passages are too thin to quote. Longer output."
         },
         allowed_domains: {
           type: "array",
