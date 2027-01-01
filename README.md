@@ -149,7 +149,7 @@ Send `text` or `url`, and your questions in `queries`.
 | `query` | What to search for. Required. |
 | `max_results` | 1 to 20, default 10. |
 | `enrich` | How many results Flux reads for passages. The default is all of them. `0` returns results without reading any pages, which is fastest. |
-| `passage_chars` | Ask for more passage text from each read page, up to 10,000 characters. By default a page returns its three best passages; with this it also returns the sentences around them and the next best. Responses get longer. |
+| `passage_chars` | Ask for more passage text from each read page, up to 10,000. The three best passages always come back; with this, the sentences leading into them and the next best are added while the page's passages stay within this many characters. Responses get longer. |
 | `allowed_domains` | Only return pages from these sites, up to 10. |
 | `blocked_domains` | Never return pages from these sites, up to 20. |
 | `questions` | Up to 9 questions asked of every page read, such as "Who is the chief executive?". Each page answers from its own text or says the answer is not there. Billed per question per page read. |

@@ -185,9 +185,10 @@ const TOOLS = [
           minimum: 0,
           maximum: 10000,
           description:
-            "Ask for more passage text from each read page, up to this many characters. By default " +
-            "a page returns its three best passages; with this it also returns the sentences around " +
-            "them and the next best. Try 800 when the passages are too thin to quote. Longer output.",
+            "Ask for more passage text from each read page. The three best passages always come " +
+            "back; with this, the sentences leading into them and the next best are added while the " +
+            "page's passages stay within this many characters. Try 800 when the passages are too " +
+            "thin to quote. Longer output.",
         },
         allowed_domains: {
           type: "array",
